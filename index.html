@@ -9,6 +9,121 @@
     </div>
     <script>
       const API_URL = "https://v6.vbb.transport.rest/stops/900066101/departures?duration=30&results=8";
+
+      /**
+       * @typedef {Object} Location
+       * @property {"location"} type
+       * @property {string} [id]
+       * @property {number} latitude
+       * @property {number} longitude
+       */
+
+      /**
+       * @typedef {Object} Products
+       * @property {boolean} suburban
+       * @property {boolean} subway
+       * @property {boolean} tram
+       * @property {boolean} bus
+       * @property {boolean} ferry
+       * @property {boolean} express
+       * @property {boolean} regional
+       */
+
+      /**
+       * @typedef {Object} Stop
+       * @property {"stop"} type
+       * @property {string} id
+       * @property {string} name
+       * @property {Location} location
+       * @property {Products} products
+       * @property {{ifopt: string}} ids
+       * @property {string} stationDHID
+       */
+
+      /**
+       * @typedef {Object} Operator
+       * @property {"operator"} type
+       * @property {string} id
+       * @property {string} name
+       */
+
+      /**
+       * @typedef {Object} Line
+       * @property {"line"} type
+       * @property {string} id
+       * @property {string} fahrtNr
+       * @property {string} name
+       * @property {boolean} public
+       * @property {string} adminCode
+       * @property {string} productName
+       * @property {("train"|"bus")} mode
+       * @property {string} product
+       * @property {Operator} operator
+       * @property {{fg: string, bg: string}} [color]
+       */
+
+      /**
+       * @typedef {Object} Hint
+       * @property {"hint"} type
+       * @property {string} code
+       * @property {string} text
+       */
+
+      /**
+       * @typedef {Object} Status
+       * @property {"status"} type
+       * @property {string} code
+       * @property {string} text
+       */
+
+      /**
+       * @typedef {Object} Warning
+       * @property {"warning"} type
+       * @property {string} id
+       * @property {string} summary
+       * @property {string} text
+       * @property {{type: string, title: string|null}} icon
+       * @property {number} priority
+       * @property {Products} products
+       * @property {string} company
+       * @property {number[]} categories
+       * @property {string} validFrom
+       * @property {string} validUntil
+       * @property {string} modified
+       */
+
+      /**
+       * @typedef {(Hint|Status|Warning)} Remark
+       */
+
+      /**
+       * @typedef {Object} Departure
+       * @property {string} tripId
+       * @property {Stop} stop
+       * @property {string|null} when
+       * @property {string} plannedWhen
+       * @property {string|null} prognosedWhen
+       * @property {number|null} delay
+       * @property {string|null} platform
+       * @property {string|null} plannedPlatform
+       * @property {string|null} prognosedPlatform
+       * @property {string|null} prognosisType
+       * @property {string} direction
+       * @property {string|null} provenance
+       * @property {Line} line
+       * @property {Remark[]} remarks
+       * @property {Stop|null} origin
+       * @property {Stop} destination
+       * @property {Location} currentTripPosition
+       * @property {boolean} [cancelled]
+       */
+
+      /**
+       * @typedef {Object} DeparturesResponse
+       * @property {Departure[]} departures
+       * @property {number} realtimeDataUpdatedAt
+       */
+
       const rows = document.getElementById("departures");
 
       const min = (iso) => {
@@ -17,17 +132,19 @@
       };
 
       async function refresh() {
-        // Fetch the data
+        
+        /** @type {DeparturesResponse} */
         const { departures = [] } = await (await fetch(API_URL)).json();
         rows.replaceChildren();
 
         let rowCount = 0;
         for (const d of departures.filter((d) => d.when)) {
+
           rowCount++;
           const row = document.createElement("div");
-          row.className = "cell";
+          row.className = "cell is-size-2";
           if (rowCount % 2) {
-            row.className += " has-background-light";
+            row.classList.add("has-background-light");
           }
 
           const inner = document.createElement("div");
@@ -38,8 +155,10 @@
             d.direction,
             d.cancelled ? "Cancelled!" : min(d.when),
           ];
+
           for (const text of parts) {
             const cell = document.createElement("div");
+
             cell.className = "cell";
             cell.textContent = text;
 
@@ -50,6 +169,12 @@
           rows.appendChild(row);
         }
       }
+      
+      addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        }
+      });
 
       refresh();
       setInterval(refresh, 60000);
