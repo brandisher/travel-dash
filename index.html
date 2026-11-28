@@ -1,6 +1,58 @@
 <html>
-  <head></head>
+  <head>
+    <style>
+    </style>
+  </head>
   <body>
-    Hello
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+    <div id="departures" class="fixed-grid has-1-cols">
+    </div>
+    <script>
+      const API_URL = "https://v6.vbb.transport.rest/stops/900066101/departures?duration=30&results=8";
+      const rows = document.getElementById("departures");
+
+      const min = (iso) => {
+        const m = Math.floor((new Date(iso) - Date.now()) / 60000);
+        return m <= 0 ? "Now!" : `${m} min`;
+      };
+
+      async function refresh() {
+        // Fetch the data
+        const { departures = [] } = await (await fetch(API_URL)).json();
+        rows.replaceChildren();
+
+        let rowCount = 0;
+        for (const d of departures.filter((d) => d.when)) {
+          rowCount++;
+          const row = document.createElement("div");
+          row.className = "cell";
+          if (rowCount % 2) {
+            row.className += " has-background-light";
+          }
+
+          const inner = document.createElement("div");
+          inner.className = "grid row-grid";
+
+          const parts = [
+            d.line.name,
+            d.direction,
+            d.cancelled ? "Cancelled!" : min(d.when),
+          ];
+          for (const text of parts) {
+            const cell = document.createElement("div");
+            cell.className = "cell";
+            cell.textContent = text;
+
+            inner.appendChild(cell);
+          }
+
+          row.appendChild(inner);
+          rows.appendChild(row);
+        }
+      }
+
+      refresh();
+      setInterval(refresh, 60000);
+    </script>
   </body>
 </html>
