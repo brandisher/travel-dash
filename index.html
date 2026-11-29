@@ -1,51 +1,237 @@
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Departure Board — S Lichterfelde West</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <style>
+      /* =========================================================
+         Wall display theme — dark, high-contrast, distance-readable.
+         Bulma is loaded for utility classes; layout scale is ours.
+         ========================================================= */
+      :root {
+        --bg: hsl(222, 22%, 8%);
+        --panel: hsl(222, 18%, 13%);
+        --panel-edge: hsl(222, 15%, 24%);
+        --fg: hsl(0, 0%, 96%);
+        --muted: hsl(0, 0%, 62%);
+        --s-green: hsl(145, 55%, 38%);
+        --bus-blue: hsl(210, 70%, 48%);
+        --warn: hsl(32, 95%, 62%);
+        --bad: hsl(350, 80%, 58%);
+      }
+
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;              /* true fullscreen height on Android */
+        overflow: hidden;            /* the display doesn't move — sections do */
+        font-family: "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* ---------- last-updated ribbon at the very top ------------------ */
+      #updated {
+        flex-shrink: 0;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.2rem 2rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+        background: hsl(222, 20%, 11%);
+        border-bottom: 1px solid var(--panel-edge);
+      }
+      #updated.error { color: var(--bad); }
+      #updated.stale { color: var(--warn); }
+
+      /* ---------- header: clock + station ------------------------------ */
+      #head {
+        flex-shrink: 0;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 1.25rem 2rem 0.5rem;
+      }
+
+      #clock {
+        font-size: clamp(2.75rem, 10dvh, 6rem);
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.02em;
+        line-height: 1;
+      }
+      #clock .colon { animation: blink 2s step-end infinite; }
+      @keyframes blink { 50% { opacity: 0.25; } }
+
+      #head .right { text-align: right; }
+      #date  { font-size: clamp(1.1rem, 4dvh, 2rem); color: var(--muted); }
+      #station { font-size: clamp(1rem, 3.5dvh, 1.6rem); font-weight: 600; }
+      #station i { color: var(--s-green); margin-right: 0.5rem; }
+
+      /* ---------- scrollable board ------------------------------------- */
+      #scroll {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        scrollbar-width: none;       /* kiosk: no scrollbar on the wall */
+      }
+      #scroll::-webkit-scrollbar { display: none; }
+
+      /* hero: next two S1s split the whole visible area */
+      #hero {
+        flex: 1;
+        min-height: calc(100% - 1rem);
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem 2rem;
+      }
+      @media (orientation: landscape) {
+        #hero { flex-direction: row; }
+      }
+
+      .hero-card {
+        flex: 1;
+        background: var(--panel);
+        border: 2px solid var(--panel-edge);
+        border-radius: 1.5rem;
+        padding: 1.5rem 2rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+      }
+      .hero-card.cancelled { opacity: 0.4; border-color: var(--bad); }
+
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .badge {
+        font-weight: 800;
+        color: white;
+        border-radius: 0.75rem;
+        padding: 0.2em 0.65em;
+        font-size: clamp(1.4rem, 5dvh, 2.6rem);
+        background: var(--s-green);
+        white-space: nowrap;
+      }
+      .badge.bus { background: var(--bus-blue); }
+
+      .planned {
+        font-size: clamp(1.1rem, 4dvh, 2rem);
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .delay { color: var(--warn); font-weight: 800; margin-left: 0.6rem; }
+      .cancelled-label { color: var(--bad); font-weight: 900; letter-spacing: 0.1em; }
+
+      .direction {
+        font-size: clamp(1.8rem, 7.5dvh, 4rem);
+        font-weight: 700;
+        line-height: 1.15;
+        margin: 0.75rem 0;
+        overflow-wrap: anywhere;
+      }
+
+      .countdown {
+        text-align: center;
+        font-size: clamp(4rem, 26dvh, 14rem);
+        font-weight: 900;
+        line-height: 0.95;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+      }
+      .countdown.now { color: var(--s-green); }
+      .countdown.soon { color: var(--warn); }
+      .countdown .unit { font-size: 0.3em; font-weight: 600; color: var(--muted); margin-left: 0.15em; }
+
+      /* ---------- below the fold --------------------------------------- */
+      #more { flex-shrink: 0; padding: 0.5rem 2rem 4rem; }
+
+      #more h2 {
+        color: var(--muted);
+        font-size: clamp(1rem, 3.2dvh, 1.5rem);
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+      #more h2::before { content: ""; flex: 1; height: 1px; background: var(--panel-edge); }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        background: var(--panel);
+        border: 1px solid var(--panel-edge);
+        border-radius: 1rem;
+        padding: 0.9rem 1.5rem;
+        margin-bottom: 0.7rem;
+        font-size: clamp(1.2rem, 4.2dvh, 2.2rem);
+      }
+      .row .badge { font-size: 0.8em; border-radius: 0.5rem; }
+      .row .fa-train, .row .fa-bus { color: var(--muted); font-size: 0.85em; }
+      .row .dir { overflow-wrap: anywhere; }
+      .row .when { margin-left: auto; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .row .when.on-time { color: var(--s-green); }
+      .row .when.delayed { color: var(--warn); }
+      .row .when.cancelled { color: var(--bad); }
+
+      /* ---------- status bar ------------------------------------------- */
+      #status {
+        flex-shrink: 0;
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.4rem 2rem;
+        font-size: 1rem;
+        color: hsl(0, 0%, 0%, 0);  /* invisible: errors moved to top ribbon */
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
-    <div id="departures" class="fixed-grid has-1-cols">
-    </div>
+    <div id="updated">Loading…</div>
+
+    <header id="head">
+      <div id="clock">--<span class="colon">:</span>--</div>
+      <div class="right">
+        <div id="station"><i class="fas fa-train"></i>S Lichterfelde West</div>
+        <div id="date"></div>
+      </div>
+    </header>
+
+    <main id="scroll">
+      <!-- the two next S1 departures own the screen -->
+      <section id="hero"></section>
+
+      <!-- later departures, revealed on scroll -->
+      <section id="more" hidden>
+        <h2>More departures</h2>
+        <div id="rest"></div>
+      </section>
+    </main>
+
+    <footer id="status" aria-hidden="true"></footer>
+
     <script>
-      const API_URL = "https://v6.vbb.transport.rest/stops/900066101/departures?duration=30&results=8";
-
-      /**
-       * @typedef {Object} Location
-       * @property {"location"} type
-       * @property {string} [id]
-       * @property {number} latitude
-       * @property {number} longitude
-       */
-
-      /**
-       * @typedef {Object} Products
-       * @property {boolean} suburban
-       * @property {boolean} subway
-       * @property {boolean} tram
-       * @property {boolean} bus
-       * @property {boolean} ferry
-       * @property {boolean} express
-       * @property {boolean} regional
-       */
-
-      /**
-       * @typedef {Object} Stop
-       * @property {"stop"} type
-       * @property {string} id
-       * @property {string} name
-       * @property {Location} location
-       * @property {Products} products
-       * @property {{ifopt: string}} ids
-       * @property {string} stationDHID
-       */
-
-      /**
-       * @typedef {Object} Operator
-       * @property {"operator"} type
-       * @property {string} id
-       * @property {string} name
-       */
+      // window wide enough that the fold has something behind it
+      const API_URL =
+        "https://v6.vbb.transport.rest/stops/900066101/departures?duration=90&results=20";
+      const HERO_COUNT = 2;             // S1 cards shown full-screen
+      const STALE_AFTER_SEC = 180;
+      const RETURN_TOP_AFTER_SEC = 45;  // kiosk behavior: snap home after idle
 
       /**
        * @typedef {Object} Line
@@ -53,129 +239,232 @@
        * @property {string} id
        * @property {string} fahrtNr
        * @property {string} name
-       * @property {boolean} public
-       * @property {string} adminCode
-       * @property {string} productName
        * @property {("train"|"bus")} mode
        * @property {string} product
-       * @property {Operator} operator
-       * @property {{fg: string, bg: string}} [color]
-       */
-
-      /**
-       * @typedef {Object} Hint
-       * @property {"hint"} type
-       * @property {string} code
-       * @property {string} text
-       */
-
-      /**
-       * @typedef {Object} Status
-       * @property {"status"} type
-       * @property {string} code
-       * @property {string} text
-       */
-
-      /**
-       * @typedef {Object} Warning
-       * @property {"warning"} type
-       * @property {string} id
-       * @property {string} summary
-       * @property {string} text
-       * @property {{type: string, title: string|null}} icon
-       * @property {number} priority
-       * @property {Products} products
-       * @property {string} company
-       * @property {number[]} categories
-       * @property {string} validFrom
-       * @property {string} validUntil
-       * @property {string} modified
-       */
-
-      /**
-       * @typedef {(Hint|Status|Warning)} Remark
        */
 
       /**
        * @typedef {Object} Departure
        * @property {string} tripId
-       * @property {Stop} stop
        * @property {string|null} when
        * @property {string} plannedWhen
-       * @property {string|null} prognosedWhen
-       * @property {number|null} delay
+       * @property {number|null} delay           delay in seconds
        * @property {string|null} platform
-       * @property {string|null} plannedPlatform
-       * @property {string|null} prognosedPlatform
-       * @property {string|null} prognosisType
        * @property {string} direction
-       * @property {string|null} provenance
        * @property {Line} line
-       * @property {Remark[]} remarks
-       * @property {Stop|null} origin
-       * @property {Stop} destination
-       * @property {Location} currentTripPosition
        * @property {boolean} [cancelled]
        */
 
       /**
        * @typedef {Object} DeparturesResponse
        * @property {Departure[]} departures
-       * @property {number} realtimeDataUpdatedAt
+       * @property {number} realtimeDataUpdatedAt   unix seconds
        */
 
-      const rows = document.getElementById("departures");
+      const hero = document.getElementById("hero");
+      const moreSection = document.getElementById("more");
+      const rest = document.getElementById("rest");
+      const statusEl = document.getElementById("updated");
+      const clockEl = document.getElementById("clock");
+      const dateEl = document.getElementById("date");
 
-      const min = (iso) => {
-        const m = Math.floor((new Date(iso) - Date.now()) / 60000);
-        return m <= 0 ? "Now!" : `${m} min`;
+      /** @type {Departure[]} */
+      let current = [];   // latest API data; the 1s tick re-renders from it
+
+      const isS1 = (dep) => dep.line.name?.startsWith("S1");
+      const isBus = (dep) => dep.line.product === "bus";
+      const icon = (dep) => (isBus(dep) ? "fa-bus" : "fa-train");
+
+      const hhmm = (d) =>
+        d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+      // seconds until departure; negative = gone
+      const secsUntil = (iso) => Math.floor((new Date(iso) - Date.now()) / 1000);
+
+      // countdown display: "Now" in the last minute, else whole minutes
+      const countText = (iso) => {
+        const s = secsUntil(iso);
+        return s <= 60 ? "Jetzt" : String(Math.ceil(s / 60));
       };
 
+      // urgency class for the big countdown color
+      const countClass = (iso) => {
+        const m = secsUntil(iso) / 60;
+        return m <= 1.5 ? "now" : m <= 4 ? "soon" : "";
+      };
+
+      // ---------- rendering ----------------------------------------------
+
+      function badge(dep) {
+        const el = document.createElement("span");
+        el.className = "badge" + (isBus(dep) ? " bus" : "");
+        el.textContent = dep.line.name;
+        return el;
+      }
+
+      /** hero card for one of the next S1 departures */
+      function heroCard(dep) {
+        const card = document.createElement("div");
+        card.className = "hero-card" + (dep.cancelled ? " cancelled" : "");
+
+        const top = document.createElement("div");
+        top.className = "card-top";
+        top.append(badge(dep));
+
+        const planned = document.createElement("span");
+        planned.className = "planned";
+        if (dep.cancelled) {
+          planned.className = "cancelled-label";
+          planned.textContent = "CANCELLED";
+        } else {
+          planned.textContent = `dep. ${hhmm(new Date(dep.plannedWhen))}` +
+            (dep.platform ? ` · Platform ${dep.platform}` : "");
+          if (dep.delay > 60) {
+            const pill = document.createElement("span");
+            pill.className = "delay";
+            pill.textContent = `+${Math.round(dep.delay / 60)} min`;
+            planned.append(pill);
+          }
+        }
+        top.append(planned);
+
+        const dir = document.createElement("div");
+        dir.className = "direction";
+        dir.textContent = dep.direction;
+
+        const count = document.createElement("div");
+        count.className = "countdown";
+        if (dep.cancelled) {
+          count.textContent = "—";
+        } else {
+          count.dataset.when = dep.when;       // the 1s tick keeps this fresh
+          count.dataset.big = "true";
+        }
+
+        card.append(top, dir, count);
+        return card;
+      }
+
+      /** compact row for everything below the fold */
+      function rowCard(dep) {
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const ic = document.createElement("i");
+        ic.className = "fas " + icon(dep);
+
+        const when = document.createElement("span");
+        when.className = "when";
+        if (dep.cancelled) {
+          when.classList.add("cancelled");
+          when.textContent = "cancelled";
+        } else {
+          when.dataset.when = dep.when;
+          when.dataset.class =
+            dep.delay > 60 ? "delayed" : dep.delay > 0 ? "soon" : "on-time";
+          when.classList.add(when.dataset.class);
+        }
+
+        const dir = document.createElement("span");
+        dir.className = "dir";
+        dir.textContent = dep.direction;
+
+        row.append(ic, badge(dep), dir, when);
+        return row;
+      }
+
+      // ---------- data + layout -------------------------------------------
+
+      function layout() {
+        const valid = current.filter((dep) => dep.when);
+        const s1 = valid.filter(isS1);
+
+        hero.replaceChildren(...s1.slice(0, HERO_COUNT).map(heroCard));
+
+        const restDeps = [...s1.slice(HERO_COUNT), ...valid.filter((d) => !isS1(d))];
+        moreSection.hidden = restDeps.length === 0;
+        rest.replaceChildren(...restDeps.map(rowCard));
+      }
+
+      let busy = false;
+
       async function refresh() {
-        
-        /** @type {DeparturesResponse} */
-        const { departures = [] } = await (await fetch(API_URL)).json();
-        rows.replaceChildren();
+        if (busy) return;
+        busy = true;
 
-        let rowCount = 0;
-        for (const d of departures.filter((d) => d.when)) {
+        try {
+          /** @type {DeparturesResponse} */
+          const { departures = [], realtimeDataUpdatedAt } = await (
+            await fetch(API_URL)
+          ).json();
 
-          rowCount++;
-          const row = document.createElement("div");
-          row.className = "cell is-size-2";
-          if (rowCount % 2) {
-            row.classList.add("has-background-light");
+          current = departures;
+          layout();
+
+          const ageSec = (Date.now() - realtimeDataUpdatedAt * 1000) / 1000;
+          statusEl.classList.remove("error", "stale");
+          if (ageSec > STALE_AFTER_SEC) {
+            statusEl.classList.add("stale");
+            statusEl.textContent =
+              `Last updated ${hhmm(new Date(realtimeDataUpdatedAt * 1000))} — data is ${Math.round(ageSec / 60)} min old`;
+          } else {
+            statusEl.textContent =
+              `Last updated ${hhmm(new Date(realtimeDataUpdatedAt * 1000))}`;
           }
-
-          const inner = document.createElement("div");
-          inner.className = "grid row-grid";
-
-          const parts = [
-            d.line.name,
-            d.direction,
-            d.cancelled ? "Cancelled!" : min(d.when),
-          ];
-
-          for (const text of parts) {
-            const cell = document.createElement("div");
-
-            cell.className = "cell";
-            cell.textContent = text;
-
-            inner.appendChild(cell);
-          }
-
-          row.appendChild(inner);
-          rows.appendChild(row);
+        } catch (err) {
+          // failed fetch: keep the board, tell the viewer, retry next tick
+          statusEl.classList.add("error");
+          statusEl.textContent = `Connection error — showing last known departures, retrying…`;
+        } finally {
+          busy = false;
         }
       }
-      
+
+      // ---------- the 1s heartbeat ----------------------------------------
+
+      function tick() {
+        const now = new Date();
+        clockEl.innerHTML =
+          `${hhmm(now).slice(0, 2)}<span class="colon">:</span>${hhmm(now).slice(3)}`;
+        dateEl.textContent = now.toLocaleDateString("de-DE", {
+          weekday: "long", day: "numeric", month: "long",
+        });
+
+        // refresh every visible countdown from `when`, recolor by urgency
+        for (const el of document.querySelectorAll("[data-when]")) {
+          const text = countText(el.dataset.when);
+          if (el.dataset.big) {
+            el.innerHTML = `<span>${text}</span><span class="unit">${text === "Now" ? "" : "min"}</span>`;
+            el.classList.remove("now", "soon");
+            const cls = countClass(el.dataset.when);
+            if (cls) el.classList.add(cls);
+          } else {
+            el.textContent = text === "Now" ? "Now" : `${text} min`;
+          }
+        }
+      }
+
+      // kiosk nicety: if someone scrolled for detail, drift back to the top
+      let lastTouch = Date.now();
+      addEventListener("touchstart", () => (lastTouch = Date.now()));
+      addEventListener("wheel", () => (lastTouch = Date.now()));
+
+      setInterval(() => {
+        if (Date.now() - lastTouch > RETURN_TOP_AFTER_SEC * 1000) {
+          document.getElementById("scroll").scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }, 5000);
+
+      // tap anywhere to go (or stay) fullscreen
       addEventListener("click", () => {
         if (!document.fullscreenElement) {
+          // in an Android WebView host, use webkitRequestFullscreen() instead
           document.documentElement.requestFullscreen();
         }
       });
 
+      tick();
+      setInterval(tick, 1000);
       refresh();
       setInterval(refresh, 60000);
     </script>
